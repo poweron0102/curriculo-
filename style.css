@@ -23,7 +23,20 @@ body {
             transition: opacity 0.7s ease-in-out;
         }
 
+@page {
+    size: A4;
+    margin: 1.2cm;
+}
+
 @media print {
+    /* Etiquetas de tecnologia legíveis no papel */
+    .bg-gray-700\/50 {
+        background-color: #f3f4f6 !important;
+        border: 1px solid #d1d5db;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
     body {
         background-color: #ffffff !important;
         color: #000000 !important;
