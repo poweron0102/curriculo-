@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Saga dos Cristais Elementais 2</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0d0f1c;
+            color: #f3f4f6;
+            font-family: "Inter", system-ui, -apple-system, sans-serif;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        canvas#bevy {
+            width: 100%;
+            height: 100%;
+            display: block;
+            outline: none;
+        }
+        #loading {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            padding: 2rem;
+            text-align: center;
+            background: radial-gradient(circle at center, #1a1f3a 0%, #0d0f1c 75%);
+            z-index: 10;
+            transition: opacity 0.35s ease;
+        }
+        #loading.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .spinner {
+            width: 44px;
+            height: 44px;
+            border: 4px solid rgba(129, 140, 248, 0.25);
+            border-top-color: #818cf8;
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+        p {
+            max-width: 420px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: #cbd5e1;
+        }
+        #error {
+            display: none;
+            max-width: 520px;
+            padding: 0.85rem 1rem;
+            border-radius: 0.5rem;
+            background: rgba(127, 29, 29, 0.55);
+            border: 1px solid rgba(248, 113, 113, 0.5);
+            color: #fecaca;
+            font-size: 0.82rem;
+            word-break: break-word;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="bevy" tabindex="0"></canvas>
+        <div id="loading">
+            <div class="spinner" id="spinner"></div>
+            <h1>A Saga dos Cristais Elementais 2</h1>
+            <p id="status">Carregando WebAssembly e recursos do jogo...</p>
+            <div id="error"></div>
+        </div>
+    </div>
+    <script type="module">
+        import init from "./a-saga-dos-cristais-elementais-2.js";
+
+        const loading = document.getElementById("loading");
+        const statusEl = document.getElementById("status");
+        const spinner = document.getElementById("spinner");
+        const errorEl = document.getElementById("error");
+        const canvas = document.getElementById("bevy");
+
+        // Clique foca o canvas para teclado/mouse e libera áudio no navegador.
+        canvas.addEventListener("pointerdown", () => canvas.focus());
+        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        function hideLoading() {
+            loading.classList.add("hidden");
+            setTimeout(() => {
+                loading.style.display = "none";
+                canvas.focus();
+            }, 380);
+        }
+
+        function showError(message) {
+            spinner.style.display = "none";
+            statusEl.textContent = "Não foi possível iniciar o jogo neste navegador.";
+            errorEl.textContent = message;
+            errorEl.style.display = "block";
+        }
+
+        try {
+            await init();
+            hideLoading();
+        } catch (err) {
+            const msg = String(err?.message ?? err);
+            // O winit/Bevy lança esta exceção intencional para transferir o loop ao navegador.
+            if (msg.includes("Using exceptions for control flow")) {
+                hideLoading();
+            } else {
+                console.error(err);
+                showError(msg);
+            }
+        }
+    </script>
+</body>
+</html>
