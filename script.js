@@ -1,110 +1,176 @@
 document.addEventListener('DOMContentLoaded', () => {
     const galleries = document.querySelectorAll('.project-gallery');
+    const staticGalleries = document.querySelectorAll('.static-gallery');
+    const videoButtons = document.querySelectorAll('.open-video-modal');
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightbox-img');
+    const lightboxVideo = document.getElementById('lightbox-video');
     const closeLightbox = document.getElementById('close-lightbox');
     const prevLightboxBtn = document.getElementById('prev-lightbox');
     const nextLightboxBtn = document.getElementById('next-lightbox');
 
-    let currentLightboxImages = [];
+    if (!lightbox || !lightboxImg) return;
+
+    let currentLightboxItems = [];
     let currentLightboxIndex = 0;
+
+    function buildGalleryItems(gallery) {
+        const images = Array.from(gallery.querySelectorAll('.gallery-image'));
+        const items = images.map(img => ({
+            type: 'image',
+            src: img.src,
+            alt: img.alt || 'Imagem ampliada do projeto'
+        }));
+        if (gallery.dataset.video) {
+            items.push({
+                type: 'video',
+                src: gallery.dataset.video,
+                poster: gallery.dataset.videoPoster || ''
+            });
+        }
+        return items;
+    }
 
     galleries.forEach(gallery => {
         const images = gallery.querySelectorAll('.gallery-image');
-        if (images.length <= 1) {
-            // Adiciona listener de clique mesmo para imagens únicas
-            if (images.length === 1) {
-                images[0].addEventListener('click', () => openLightbox([images[0]], 0));
-            }
-            if (images.length === 1) {
-                images[0].classList.remove('opacity-0');
-            }
-            return; // Pula se não houver imagens ou apenas uma
-        }
-        
+        if (images.length === 0) return;
+
         let currentImageIndex = 0;
         let intervalId = null;
         let isPaused = false;
 
-        // Garante que apenas a primeira imagem esteja visível no início
         images.forEach((img, index) => {
             img.classList.toggle('opacity-0', index !== 0);
         });
 
-        const startCarousel = () => {
-            if (intervalId) clearInterval(intervalId); // Limpa intervalo anterior
-            intervalId = setInterval(() => {
-                if (isPaused) return;
-                
-                // Esconde a imagem atual
-                images[currentImageIndex].classList.add('opacity-0');
+        if (images.length > 1) {
+            const startCarousel = () => {
+                if (intervalId) clearInterval(intervalId);
+                intervalId = setInterval(() => {
+                    if (isPaused) return;
+                    images[currentImageIndex].classList.add('opacity-0');
+                    currentImageIndex = (currentImageIndex + 1) % images.length;
+                    images[currentImageIndex].classList.remove('opacity-0');
+                }, 3500);
+            };
 
-                // Calcula o próximo índice
-                currentImageIndex = (currentImageIndex + 1) % images.length;
+            gallery.addEventListener('mouseenter', () => isPaused = true);
+            gallery.addEventListener('mouseleave', () => isPaused = false);
+            startCarousel();
+        }
 
-                // Mostra a próxima imagem
-                images[currentImageIndex].classList.remove('opacity-0');
-            }, 3500); // Muda a imagem a cada 3.5 segundos
-        };
-
-        gallery.addEventListener('mouseenter', () => isPaused = true);
-        gallery.addEventListener('mouseleave', () => isPaused = false);
-
-        startCarousel();
-
-        // Adiciona listener de clique para abrir o lightbox
-        images.forEach((img, index) => {
-            img.addEventListener('click', () => {
-                // Passa a lista de imagens da galeria atual e o índice clicado
-                openLightbox(Array.from(images), index);
-            });
+        gallery.addEventListener('click', () => {
+            openLightbox(buildGalleryItems(gallery), currentImageIndex);
         });
     });
 
-    function updateLightboxImage() {
-        if (currentLightboxImages.length > 0) {
-            lightboxImg.src = currentLightboxImages[currentLightboxIndex].src;
-        }
-        // Mostra ou esconde os botões de navegação
-        const showButtons = currentLightboxImages.length > 1;
-        prevLightboxBtn.classList.toggle('hidden', !showButtons);
-        nextLightboxBtn.classList.toggle('hidden', !showButtons);
+    staticGalleries.forEach(gallery => {
+        const images = Array.from(gallery.querySelectorAll('.static-gallery-image'));
+        const items = images.map(img => ({
+            type: 'image',
+            src: img.src,
+            alt: img.alt || 'Imagem ampliada do projeto'
+        }));
+        images.forEach((img, index) => {
+            img.addEventListener('click', () => openLightbox(items, index));
+        });
+    });
+
+    videoButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            const card = button.closest('.card-gradient');
+            const gallery = card ? card.querySelector('.project-gallery') : null;
+            if (gallery) {
+                const items = buildGalleryItems(gallery);
+                const videoIndex = items.findIndex(item => item.type === 'video');
+                if (videoIndex !== -1) {
+                    openLightbox(items, videoIndex);
+                    return;
+                }
+            }
+            if (button.dataset.videoSrc) {
+                openLightbox([{
+                    type: 'video',
+                    src: button.dataset.videoSrc,
+                    poster: button.dataset.videoPoster || ''
+                }], 0);
+            }
+        });
+    });
+
+    function stopLightboxVideo() {
+        if (!lightboxVideo) return;
+        lightboxVideo.pause();
+        lightboxVideo.removeAttribute('src');
+        lightboxVideo.load();
+        lightboxVideo.classList.add('hidden');
     }
 
-    function openLightbox(images, index) {
-        currentLightboxImages = images;
+    function updateLightboxMedia() {
+        if (currentLightboxItems.length === 0) return;
+
+        const item = currentLightboxItems[currentLightboxIndex];
+        if (item.type === 'video' && lightboxVideo) {
+            lightboxImg.classList.add('hidden');
+            lightboxVideo.poster = item.poster || '';
+            lightboxVideo.src = item.src;
+            lightboxVideo.classList.remove('hidden');
+            lightboxVideo.play().catch(() => {});
+        } else {
+            stopLightboxVideo();
+            lightboxImg.src = item.src;
+            lightboxImg.alt = item.alt || 'Imagem ampliada do projeto';
+            lightboxImg.classList.remove('hidden');
+        }
+
+        const showButtons = currentLightboxItems.length > 1;
+        if (prevLightboxBtn) prevLightboxBtn.classList.toggle('hidden', !showButtons);
+        if (nextLightboxBtn) nextLightboxBtn.classList.toggle('hidden', !showButtons);
+    }
+
+    function openLightbox(items, index) {
+        currentLightboxItems = items;
         currentLightboxIndex = index;
-        updateLightboxImage();
+        updateLightboxMedia();
         lightbox.classList.remove('hidden');
     }
 
     const close = () => {
+        stopLightboxVideo();
         lightbox.classList.add('hidden');
-        currentLightboxImages = []; // Limpa a galeria atual
+        currentLightboxItems = [];
     };
 
-    closeLightbox.addEventListener('click', close);
+    const showPrev = () => {
+        if (currentLightboxItems.length <= 1) return;
+        currentLightboxIndex = (currentLightboxIndex - 1 + currentLightboxItems.length) % currentLightboxItems.length;
+        updateLightboxMedia();
+    };
 
-    prevLightboxBtn.addEventListener('click', () => {
-        currentLightboxIndex = (currentLightboxIndex - 1 + currentLightboxImages.length) % currentLightboxImages.length;
-        updateLightboxImage();
-    });
+    const showNext = () => {
+        if (currentLightboxItems.length <= 1) return;
+        currentLightboxIndex = (currentLightboxIndex + 1) % currentLightboxItems.length;
+        updateLightboxMedia();
+    };
 
-    nextLightboxBtn.addEventListener('click', () => {
-        currentLightboxIndex = (currentLightboxIndex + 1) % currentLightboxImages.length;
-        updateLightboxImage();
-    });
+    if (closeLightbox) closeLightbox.addEventListener('click', close);
+    if (prevLightboxBtn) prevLightboxBtn.addEventListener('click', showPrev);
+    if (nextLightboxBtn) nextLightboxBtn.addEventListener('click', showNext);
 
     lightbox.addEventListener('click', (e) => {
-        // Fecha se clicar fora da imagem
-        if (e.target === lightbox) {
+        if (e.target === lightbox || e.target === lightbox.querySelector('.relative')) {
             close();
         }
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !lightbox.classList.contains('hidden')) {
+        if (lightbox.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
             close();
+        } else if (e.key === 'ArrowLeft') {
+            showPrev();
+        } else if (e.key === 'ArrowRight') {
+            showNext();
         }
     });
 });
