@@ -2,7 +2,10 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Sem zoom: dois polegares na tela não podem virar pinça. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0d0f1c">
     <title>A Saga dos Cristais Elementais 2</title>
     <style>
         * {
@@ -17,6 +20,13 @@
             background: #0d0f1c;
             color: #f3f4f6;
             font-family: "Inter", system-ui, -apple-system, sans-serif;
+            /* O dedo é do jogo: nada de rolar, dar zoom, selecionar ou abrir menu. */
+            touch-action: none;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
         }
         #game-container {
             position: relative;
@@ -31,6 +41,7 @@
             height: 100%;
             display: block;
             outline: none;
+            touch-action: none;
         }
         #loading {
             position: absolute;
@@ -72,6 +83,55 @@
             line-height: 1.5;
             color: #cbd5e1;
         }
+        #play, #expand {
+            display: none;
+            font: inherit;
+            font-weight: 700;
+            color: #ffffff;
+            cursor: pointer;
+        }
+        #play {
+            padding: 0.9rem 2.6rem;
+            font-size: 1.15rem;
+            border: 0;
+            border-radius: 0.75rem;
+            background: #4f46e5;
+        }
+        /* Aparece só quando o celular sai da tela cheia. */
+        #expand {
+            position: absolute;
+            top: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.4rem 0.9rem;
+            font-size: 0.8rem;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 999px;
+            background: rgba(13, 15, 28, 0.75);
+            z-index: 5;
+        }
+        #turn {
+            display: none;
+            position: absolute;
+            inset: 0;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.25rem;
+            padding: 2rem;
+            text-align: center;
+            background: #0d0f1c;
+            z-index: 20;
+        }
+        #turn svg {
+            width: 72px;
+            height: 72px;
+        }
+        @media (orientation: portrait) and (pointer: coarse) {
+            #turn {
+                display: flex;
+            }
+        }
         #error {
             display: none;
             max-width: 520px;
@@ -92,9 +152,35 @@
             <div class="spinner" id="spinner"></div>
             <h1>A Saga dos Cristais Elementais 2</h1>
             <p id="status">Carregando WebAssembly e recursos do jogo...</p>
+            <button id="play" type="button">Jogar</button>
             <div id="error"></div>
         </div>
+        <button id="expand" type="button">Tela cheia</button>
+        <div id="turn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="10" rx="2"></rect><path d="M8 4.5a8 8 0 0 1 8 0"></path><path d="M16.4 2.2 16 4.5l-2.3-.3"></path></svg>
+            <h1>Gire o celular</h1>
+            <p>O jogo usa a tela deitada, com um polegar de cada lado.</p>
+        </div>
     </div>
+    <script>
+        // O navegador só solta o som depois de um toque ou de uma tecla, e o jogo cria o som
+        // antes disso. Vem fora do módulo para valer antes de ele carregar.
+        (() => {
+            const Real = window.AudioContext;
+            if (!Real) return;
+            const all = [];
+            window.AudioContext = new Proxy(Real, {
+                construct(target, args) {
+                    const context = new target(...args);
+                    all.push(context);
+                    return context;
+                },
+            });
+            const wake = () => all.forEach((c) => c.state !== "running" && c.resume());
+            for (const what of ["pointerup", "touchend", "keydown"]) addEventListener(what, wake, true);
+            window.gameSound = () => all.map((c) => c.state);
+        })();
+    </script>
     <script type="module">
         import init from "./a-saga-dos-cristais-elementais-2.js";
 
@@ -103,6 +189,12 @@
         const spinner = document.getElementById("spinner");
         const errorEl = document.getElementById("error");
         const canvas = document.getElementById("bevy");
+        const play = document.getElementById("play");
+        const expand = document.getElementById("expand");
+        const page = document.documentElement;
+        const touch = matchMedia("(pointer: coarse)").matches;
+        // No iPhone o navegador não oferece tela cheia: o jogo usa a página como ela está.
+        const canExpand = touch && document.fullscreenEnabled;
 
         // Clique foca o canvas para teclado/mouse e libera áudio no navegador.
         canvas.addEventListener("pointerdown", () => canvas.focus());
@@ -116,6 +208,51 @@
             }, 380);
         }
 
+        // Tela cheia, deitada e sem apagar. Precisa de um toque para o navegador deixar.
+        async function takeOver() {
+            try {
+                if (canExpand && !document.fullscreenElement) {
+                    await page.requestFullscreen({ navigationUI: "hide" });
+                    await screen.orientation.lock("landscape");
+                }
+            } catch {
+                // Sem permissão, ou sem trava: joga na página mesmo.
+            }
+            stayAwake();
+        }
+
+        // Quem joga com um controle não toca na tela, e ela apagaria.
+        async function stayAwake() {
+            try {
+                await navigator.wakeLock?.request("screen");
+            } catch {
+                // Bateria fraca ou navegador antigo.
+            }
+        }
+
+        function ready() {
+            if (!touch) {
+                hideLoading();
+                return;
+            }
+            spinner.style.display = "none";
+            statusEl.textContent = "Um polegar anda, o outro ataca. Um controle bluetooth também funciona.";
+            play.style.display = "block";
+        }
+
+        play.addEventListener("click", () => {
+            takeOver();
+            hideLoading();
+        });
+        expand.addEventListener("click", takeOver);
+        document.addEventListener("fullscreenchange", () => {
+            const out = canExpand && !document.fullscreenElement;
+            expand.style.display = out ? "block" : "none";
+        });
+        document.addEventListener("visibilitychange", () => {
+            if (touch && !document.hidden) stayAwake();
+        });
+
         function showError(message) {
             spinner.style.display = "none";
             statusEl.textContent = "Não foi possível iniciar o jogo neste navegador.";
@@ -125,12 +262,12 @@
 
         try {
             await init();
-            hideLoading();
+            ready();
         } catch (err) {
             const msg = String(err?.message ?? err);
             // O winit/Bevy lança esta exceção intencional para transferir o loop ao navegador.
             if (msg.includes("Using exceptions for control flow")) {
-                hideLoading();
+                ready();
             } else {
                 console.error(err);
                 showError(msg);

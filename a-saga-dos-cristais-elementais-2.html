@@ -45,19 +45,37 @@
 
         <section class="flex-1 px-4 sm:px-6 lg:px-8 py-5">
             <div class="mx-auto max-w-7xl h-[calc(100vh-13.5rem)] min-h-[540px] rounded-lg overflow-hidden border border-gray-700 bg-black shadow-2xl">
+                <!-- No celular o jogo abre na própria página, para usar a tela toda. -->
+                <a id="play-here" href="Jogos/a-saga-dos-cristais-elementais-2/index.html" class="hidden relative h-full w-full items-center justify-center bg-cover bg-center" style="background-image: linear-gradient(rgba(3, 7, 18, 0.55), rgba(3, 7, 18, 0.55)), url('galeria/cristais-titulo.png')">
+                    <span class="rounded-xl bg-indigo-600 px-10 py-4 text-xl font-bold text-white shadow-xl">Jogar no celular</span>
+                </a>
                 <iframe
+                    id="game-frame"
                     title="A Saga dos Cristais Elementais 2 jogável"
-                    src="Jogos/a-saga-dos-cristais-elementais-2/index.html"
+                    data-src="Jogos/a-saga-dos-cristais-elementais-2/index.html"
                     class="h-full w-full"
                     allow="fullscreen; autoplay; gamepad"
                     allowfullscreen>
                 </iframe>
             </div>
+            <script>
+                (() => {
+                    const frame = document.getElementById("game-frame");
+                    if (matchMedia("(pointer: coarse)").matches) {
+                        const link = document.getElementById("play-here");
+                        link.classList.replace("hidden", "flex");
+                        link.parentElement.style.cssText = "height: 260px; min-height: 0";
+                        frame.remove();
+                    } else {
+                        frame.src = frame.dataset.src;
+                    }
+                })();
+            </script>
             <p class="mx-auto mt-3 max-w-7xl text-center text-xs text-gray-400">
-                Clique dentro da tela do jogo para ativar áudio e controles. Segure <strong>Q</strong> no prólogo para ver todos os comandos.
+                Joga com teclado e mouse, com controle ou no toque do celular. No teclado, segure <strong>Q</strong> no prólogo para ver todos os comandos.
             </p>
             <p class="mx-auto mt-1 max-w-7xl text-center text-xs text-gray-400">
-                A versão para baixar guarda o progresso; a do navegador recomeça a cada visita. Extraia o arquivo inteiro antes de abrir. No Linux, é preciso Ubuntu 24.04 ou equivalente mais novo.
+                O progresso fica guardado neste navegador, ou na pasta do jogo na versão para baixar. Extraia o arquivo inteiro antes de abrir. No Linux, é preciso Ubuntu 24.04 ou equivalente mais novo.
             </p>
         </section>
 
