@@ -4,7 +4,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const videoButtons = document.querySelectorAll('.open-video-modal');
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightbox-img');
-    const lightboxVideo = document.getElementById('lightbox-video');
     const closeLightbox = document.getElementById('close-lightbox');
     const prevLightboxBtn = document.getElementById('prev-lightbox');
     const nextLightboxBtn = document.getElementById('next-lightbox');
@@ -13,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let currentLightboxItems = [];
     let currentLightboxIndex = 0;
+    let lightboxVideo = null;
 
     function buildGalleryItems(gallery) {
         const images = Array.from(gallery.querySelectorAll('.gallery-image'));
@@ -24,8 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (gallery.dataset.video) {
             items.push({
                 type: 'video',
-                src: gallery.dataset.video,
-                poster: gallery.dataset.videoPoster || ''
+                src: gallery.dataset.video
             });
         }
         return items;
@@ -91,8 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (button.dataset.videoSrc) {
                 openLightbox([{
                     type: 'video',
-                    src: button.dataset.videoSrc,
-                    poster: button.dataset.videoPoster || ''
+                    src: button.dataset.videoSrc
                 }], 0);
             }
         });
@@ -100,22 +98,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function stopLightboxVideo() {
         if (!lightboxVideo) return;
-        lightboxVideo.pause();
-        lightboxVideo.removeAttribute('src');
-        lightboxVideo.load();
-        lightboxVideo.classList.add('hidden');
+        lightboxVideo.remove();
+        lightboxVideo = null;
+    }
+
+    function showLightboxVideo(src) {
+        stopLightboxVideo();
+        lightboxVideo = document.createElement('iframe');
+        lightboxVideo.src = `${src}?autoplay=1`;
+        lightboxVideo.title = 'Trailer do projeto';
+        lightboxVideo.referrerPolicy = 'strict-origin-when-cross-origin';
+        lightboxVideo.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+        lightboxVideo.allowFullscreen = true;
+        lightboxVideo.className = 'aspect-video rounded-lg shadow-2xl bg-black';
+        lightboxVideo.style.width = 'min(100%, 150vh)';
+        lightboxImg.after(lightboxVideo);
     }
 
     function updateLightboxMedia() {
         if (currentLightboxItems.length === 0) return;
 
         const item = currentLightboxItems[currentLightboxIndex];
-        if (item.type === 'video' && lightboxVideo) {
+        if (item.type === 'video') {
             lightboxImg.classList.add('hidden');
-            lightboxVideo.poster = item.poster || '';
-            lightboxVideo.src = item.src;
-            lightboxVideo.classList.remove('hidden');
-            lightboxVideo.play().catch(() => {});
+            showLightboxVideo(item.src);
         } else {
             stopLightboxVideo();
             lightboxImg.src = item.src;
